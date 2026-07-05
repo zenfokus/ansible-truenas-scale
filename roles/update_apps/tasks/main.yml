@@ -1,0 +1,41 @@
+---
+- name: Assert required variables are set
+  ansible.builtin.assert:
+    that:
+      - truenas_apps_api_key is defined
+    fail_msg: >-
+      truenas_apps_api_key must be set by the calling playbook/inventory
+      (see the role's README).
+
+- name: Query installed apps
+  ansible.builtin.uri:
+    url: "https://{{ ansible_host }}:{{ truenas_apps_ui_port }}/api/v2.0/app"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ truenas_apps_api_key }}"
+    validate_certs: "{{ truenas_apps_api_validate_certs }}"
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  register: truenas_installed_apps
+
+- name: Build list of custom apps to redeploy
+  ansible.builtin.set_fact:
+    truenas_update_apps_list: >-
+      {{ truenas_installed_apps.json | selectattr('custom_app') | map(attribute='name') | sort | list }}
+
+- name: Restrict to truenas_apps_filter when given
+  ansible.builtin.set_fact:
+    truenas_update_apps_list: "{{ truenas_update_apps_list | intersect([truenas_apps_filter] if truenas_apps_filter is string else truenas_apps_filter) }}"
+  when: truenas_apps_filter | length > 0
+
+- name: Pull latest images and restart each app
+  zenfokus.truenas_scale.app:
+    api_url: "https://{{ ansible_host }}:{{ truenas_apps_ui_port }}"
+    api_key: "{{ truenas_apps_api_key }}"
+    validate_certs: "{{ truenas_apps_api_validate_certs }}"
+    name: "{{ item }}"
+    redeploy: true
+  delegate_to: localhost
+  become: false
+  loop: "{{ truenas_update_apps_list }}"

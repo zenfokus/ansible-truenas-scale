@@ -1,0 +1,31 @@
+namespace: zenfokus
+name: truenas_scale
+
+version: 1.0.0
+
+readme: README.md
+
+authors:
+- Mathias <admin@zenfokus.com>
+
+description: Manage TrueNAS SCALE Docker Apps (the "Apps" feature) idempotently through the middleware REST API.
+
+license:
+- MIT
+
+license_file: ''
+
+tags:
+- truenas
+- truenas_scale
+- docker
+- infrastructure
+
+dependencies: {}
+
+repository: https://github.com/zenfokus/ansible-truenas-scale
+documentation: https://github.com/zenfokus/ansible-truenas-scale
+homepage: https://github.com/zenfokus/ansible-truenas-scale
+issues: https://github.com/zenfokus/ansible-truenas-scale/issues
+
+build_ignore: []

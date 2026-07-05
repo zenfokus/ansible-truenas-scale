@@ -1,0 +1,24 @@
+---
+# Base directory on the TrueNAS host where compose projects are staged.
+# Pool/dataset layout differs per install, so this must be set by the
+# playbook/inventory, e.g.:
+#   truenas_apps_storage_base: /mnt/system-storage/System/Docker/docker-compose
+truenas_apps_storage_base: null
+
+# TrueNAS middleware REST API (self-signed cert by default on SCALE).
+truenas_apps_ui_port: 9443
+truenas_apps_api_validate_certs: false
+
+# Owner of the staged compose files, matches TrueNAS' own "apps" service user.
+truenas_apps_file_owner: apps
+truenas_apps_file_group: apps
+
+# Local (control node) directory that holds one subdirectory per app, each
+# containing a compose.yml plus any files it references. This is specific to
+# the calling repo's layout, so it must be set by the playbook/inventory, e.g.:
+#   truenas_apps_source_dir: "{{ playbook_dir }}/../../roles/docker/files/{{ inventory_hostname }}"
+truenas_apps_source_dir: null
+
+# Restrict a run to specific app names, e.g. -e truenas_apps_filter=duplicati
+# Leave empty to deploy every app found under truenas_apps_source_dir.
+truenas_apps_filter: []

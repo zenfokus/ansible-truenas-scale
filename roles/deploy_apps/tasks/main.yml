@@ -1,0 +1,35 @@
+---
+- name: Assert required variables are set
+  ansible.builtin.assert:
+    that:
+      - truenas_apps_source_dir is not none
+      - truenas_apps_storage_base is not none
+      - truenas_apps_api_key is defined
+    fail_msg: >-
+      truenas_apps_source_dir, truenas_apps_storage_base and truenas_apps_api_key
+      must be set by the calling playbook/inventory (see the role's README).
+
+- name: Discover compose.yml files for this host
+  ansible.builtin.find:
+    paths: "{{ truenas_apps_source_dir }}"
+    patterns: "compose.yml"
+    recurse: true
+    depth: 2
+  delegate_to: localhost
+  become: false
+  register: truenas_apps_compose_files
+
+- name: Build list of app names from their parent directory
+  ansible.builtin.set_fact:
+    truenas_apps_list: "{{ truenas_apps_compose_files.files | map(attribute='path') | map('dirname') | map('basename') | sort | list }}"
+
+- name: Restrict to truenas_apps_filter when given
+  ansible.builtin.set_fact:
+    truenas_apps_list: "{{ truenas_apps_list | intersect([truenas_apps_filter] if truenas_apps_filter is string else truenas_apps_filter) }}"
+  when: truenas_apps_filter | length > 0
+
+- name: Deploy each app
+  ansible.builtin.include_tasks: deploy_app.yml
+  loop: "{{ truenas_apps_list }}"
+  loop_control:
+    loop_var: truenas_app_name

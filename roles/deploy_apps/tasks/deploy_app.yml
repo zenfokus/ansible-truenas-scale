@@ -1,0 +1,70 @@
+---
+# truenas_app_name is set by the loop in main.yml
+
+- name: "{{ truenas_app_name }}: find local app files"
+  ansible.builtin.find:
+    paths: "{{ truenas_apps_source_dir }}/{{ truenas_app_name }}"
+    recurse: true
+    file_type: file
+    hidden: true
+  delegate_to: localhost
+  become: false
+  register: truenas_app_local_files
+
+- name: "{{ truenas_app_name }}: ensure app directory exists on NAS storage"
+  ansible.builtin.file:
+    path: "{{ truenas_apps_storage_base }}/{{ truenas_app_name }}"
+    state: directory
+    owner: "{{ truenas_apps_file_owner }}"
+    group: "{{ truenas_apps_file_group }}"
+    mode: "0755"
+  become: true
+
+- name: "{{ truenas_app_name }}: stage static files"
+  ansible.builtin.copy:
+    src: "{{ item.path }}"
+    dest: "{{ truenas_apps_storage_base }}/{{ truenas_app_name }}/{{ item.path | relpath(truenas_apps_source_dir + '/' + truenas_app_name) }}"
+    owner: "{{ truenas_apps_file_owner }}"
+    group: "{{ truenas_apps_file_group }}"
+    mode: "0644"
+  become: true
+  register: truenas_app_static_result
+  loop: "{{ truenas_app_local_files.files | rejectattr('path', 'match', '.*\\.j2$') }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+
+- name: "{{ truenas_app_name }}: render templated files (secrets, etc.)"
+  ansible.builtin.template:
+    src: "{{ item.path }}"
+    dest: "{{ truenas_apps_storage_base }}/{{ truenas_app_name }}/{{ (item.path | relpath(truenas_apps_source_dir + '/' + truenas_app_name))[:-3] }}"
+    owner: "{{ truenas_apps_file_owner }}"
+    group: "{{ truenas_apps_file_group }}"
+    mode: "0640"
+  become: true
+  register: truenas_app_template_result
+  loop: "{{ truenas_app_local_files.files | selectattr('path', 'match', '.*\\.j2$') }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+
+- name: "{{ truenas_app_name }}: build custom-app compose wrapper (include: pattern)"
+  ansible.builtin.set_fact:
+    truenas_app_compose_wrapper: |
+      include:
+      - path: {{ truenas_apps_storage_base }}/{{ truenas_app_name }}/compose.yml
+      services: {}
+    truenas_app_files_changed: >-
+      {{ (truenas_app_local_files.files | length > 0) and
+         (truenas_app_static_result is changed or truenas_app_template_result is changed) }}
+
+- name: "{{ truenas_app_name }}: register / update / redeploy the custom app"
+  tags: [truenas_apps_api]
+  zenfokus.truenas_scale.app:
+    api_url: "https://{{ ansible_host }}:{{ truenas_apps_ui_port }}"
+    api_key: "{{ truenas_apps_api_key }}"
+    validate_certs: "{{ truenas_apps_api_validate_certs }}"
+    name: "{{ truenas_app_name }}"
+    custom_app: true
+    compose: "{{ truenas_app_compose_wrapper }}"
+    force: "{{ truenas_app_files_changed }}"
+  delegate_to: localhost
+  become: false

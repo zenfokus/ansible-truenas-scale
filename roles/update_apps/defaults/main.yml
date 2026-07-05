@@ -1,0 +1,8 @@
+---
+# TrueNAS middleware REST API (self-signed cert by default on SCALE).
+truenas_apps_ui_port: 9443
+truenas_apps_api_validate_certs: false
+
+# Restrict a run to specific app names, e.g. -e truenas_apps_filter=duplicati
+# Leave empty to redeploy every custom app currently installed on the host.
+truenas_apps_filter: []
